@@ -359,6 +359,46 @@ def test_provision_noise_encryption_key_rejects_failed_set(
     cli.disconnect.assert_awaited_once_with(force=True)
 
 
+def test_session_client_gets_the_timezone(monkeypatch: pytest.MonkeyPatch) -> None:
+    kwargs = _patch_api_client(monkeypatch, MagicMock())
+
+    _client(timezone="Europe/Amsterdam")._create_client()
+
+    assert kwargs["timezone"] == "Europe/Amsterdam"
+
+
+def test_session_client_without_timezone_lets_aioesphomeapi_detect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kwargs = _patch_api_client(monkeypatch, MagicMock())
+
+    _client(timezone="")._create_client()
+
+    assert kwargs["timezone"] is None
+
+
+def test_probe_gets_the_timezone(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli = MagicMock()
+    cli.connect = AsyncMock()
+    cli.device_info_and_list_entities = AsyncMock(return_value=(DeviceInfo(), [], []))
+    cli.disconnect = AsyncMock()
+    kwargs = _patch_api_client(monkeypatch, cli)
+
+    asyncio.run(probe_esphome_device("10.0.0.5", timezone="Europe/Amsterdam"))
+
+    assert kwargs["timezone"] == "Europe/Amsterdam"
+
+
+def test_provision_noise_encryption_key_gets_the_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kwargs = _patch_api_client(monkeypatch, _provision_client())
+
+    asyncio.run(provision_noise_encryption_key("10.0.0.5", timezone="Europe/Amsterdam"))
+
+    assert kwargs["timezone"] == "Europe/Amsterdam"
+
+
 def test_on_ready_runs_after_connected_returns() -> None:
     """``on_ready`` starts only once the session is READY."""
     events: list[tuple[str, SessionState]] = []

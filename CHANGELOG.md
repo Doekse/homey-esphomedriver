@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pairing logs a rejected encryption key as one plain line instead of an error with a traceback.
 - The line for each Homey mDNS sighting of a device is debug-only. Homey repeats sightings while the device is connected.
 - `EspHomeDevice.debug` writes only when `DEBUG` is enabled in `env.json`, the same as `EspHomeDriver.debug`.
+- Requires aioesphomeapi 46.30.1 or later. With the timezone passed in, aioesphomeapi no longer loads tzlocal, which saves about 7 MB on the first connect.
+- `EspHomeClient`, `probe_esphome_device` and `provision_noise_encryption_key` take a `timezone` argument (an IANA name).
+
+### Fixed
+
+- A node that asks for the time gets the Homey's timezone instead of the one aioesphomeapi detected in the app container. When the Homey's timezone changes, each device reconnects once to pass on the new zone.
 
 ### Fixed
 

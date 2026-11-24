@@ -93,6 +93,8 @@ class EspHomeDevice(Device[EspHomeDriver]):
         if client is not None:
             await client.start(self._on_state)
 
+        self.homey.clock.on_timezone_change(self._on_timezone_change)
+
         self.log(f"Initialized EspHomeDevice {self.get_name()}")
 
     async def on_esphome_init(self, client: EspHomeClient | None) -> None:
@@ -258,6 +260,7 @@ class EspHomeDevice(Device[EspHomeDriver]):
         Do not override. Use :meth:`on_esphome_uninit` for brand cleanup.
         """
         await self.on_esphome_uninit()
+        self.homey.clock.remove_listener("timezoneChange", self._on_timezone_change)
         if self._client is not None:
             await self._client.stop()
             self._client = None
@@ -326,10 +329,21 @@ class EspHomeDevice(Device[EspHomeDriver]):
     ) -> None:
         """Persist a repaired endpoint and restart the Native API session."""
         await self._persist_endpoint(host, port, noise_psk=noise_psk or "")
+        await self._restart_client()
+
+    async def _restart_client(self) -> None:
+        """Replace the Native API session with one built from current settings."""
         if self._client is not None:
             await self._client.stop()
             self._client = None
         await self._ensure_client_started()
+
+    async def _on_timezone_change(self, timezone: str) -> None:
+        """Rebuild a running session so nodes that ask for the time get the new zone."""
+        if self._client is None:
+            return
+        self.log(f"Homey timezone changed to {timezone}; reconnecting")
+        await self._restart_client()
 
     async def _ensure_client_started(self) -> None:
         """Create and start the long-lived API session from device settings."""
@@ -354,6 +368,8 @@ class EspHomeDevice(Device[EspHomeDriver]):
         noise_psk = str(store.get("noise_psk") or "").strip() or None
 
         name = str(self.get_setting("hostname") or "").strip() or None
+        timezone = self.homey.clock.get_timezone()
+        self.debug(f"Native API timezone {timezone}")
         self._client = EspHomeClient(
             host,
             port,
@@ -361,6 +377,7 @@ class EspHomeDevice(Device[EspHomeDriver]):
             noise_psk=noise_psk,
             expected_mac=self._mac,
             client_info=self.brand_profile.client_info,
+            timezone=timezone,
             deep_sleep=self.get_setting("deep_sleep") == "Yes",
             on_entities=self._bindings.bind,
             on_connected=self._on_connected,

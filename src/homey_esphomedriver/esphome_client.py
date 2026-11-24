@@ -74,6 +74,7 @@ class EspHomeClient:
         noise_psk: str | None = None,
         expected_mac: str | None = None,
         client_info: str = DEFAULT_CLIENT_INFO,
+        timezone: str | None = None,
         deep_sleep: bool = False,
         on_entities: EntitiesCallback | None = None,
         on_connected: Callable[[DeviceInfo], Awaitable[None]] | None = None,
@@ -90,6 +91,8 @@ class EspHomeClient:
             noise_psk: Noise encryption key, or ``None`` for plaintext.
             expected_mac: Paired MAC; a mismatch stops reconnect at that address.
             client_info: Name shown on the node for this Homey client.
+            timezone: IANA timezone sent to a node that asks for the time;
+                ``None`` lets aioesphomeapi detect one.
             deep_sleep: Treat disconnects as expected while the node is sleeping.
             on_entities: Gets the node's entities on each login, before the
                 session subscribes to states.
@@ -103,6 +106,7 @@ class EspHomeClient:
         self._noise_psk = noise_psk or None
         self._expected_mac = normalize_mac(expected_mac) if expected_mac else None
         self._client_info = client_info
+        self._timezone = timezone or None
         self._deep_sleep = deep_sleep
         self._on_entities = on_entities
         self._on_connected = on_connected
@@ -235,6 +239,7 @@ class EspHomeClient:
             client_info=self._client_info,
             noise_psk=self._noise_psk,
             expected_mac=self._expected_mac,
+            timezone=self._timezone,
         )
 
     def _mark_ready(self) -> None:
@@ -349,6 +354,7 @@ async def probe_esphome_device(
     *,
     noise_psk: str | None = None,
     client_info: str = DEFAULT_CLIENT_INFO,
+    timezone: str | None = None,
     debug: DebugCallback | None = None,
 ) -> tuple[DeviceInfo, list[EntityInfo], list[UserService]]:
     """One-shot probe for the pairing loading view.
@@ -371,6 +377,7 @@ async def probe_esphome_device(
         resolved_port,
         client_info=client_info,
         noise_psk=noise_psk or None,
+        timezone=timezone or None,
     )
     try:
         await cli.connect(login=True, log_errors=False)
@@ -390,6 +397,7 @@ async def provision_noise_encryption_key(
     port: int = DEFAULT_API_PORT,
     *,
     client_info: str = DEFAULT_CLIENT_INFO,
+    timezone: str | None = None,
     debug: DebugCallback | None = None,
 ) -> str:
     """Install a generated Noise PSK over ZERO_NOISE_PSK; never persist the zero key.
@@ -409,6 +417,7 @@ async def provision_noise_encryption_key(
         resolved_port,
         client_info=client_info,
         noise_psk=ZERO_NOISE_PSK,
+        timezone=timezone or None,
     )
     try:
         await cli.connect(login=True, log_errors=False)
