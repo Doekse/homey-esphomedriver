@@ -21,6 +21,7 @@ from aioesphomeapi import (
 from homey_esphomedriver.esphome_client import (
     EspHomeClient,
     SessionState,
+    probe_esphome_device,
     provision_noise_encryption_key,
 )
 
@@ -342,6 +343,7 @@ def test_provision_noise_encryption_key_sets_and_returns_psk(
     assert kwargs["noise_psk"] == ZERO_NOISE_PSK
     assert psk != ZERO_NOISE_PSK
     assert len(base64.b64decode(psk)) == 32
+    cli.connect.assert_awaited_once_with(login=True, log_errors=False)
     cli.noise_encryption_set_key.assert_awaited_once_with(psk.encode())
     cli.disconnect.assert_awaited_once_with(force=True)
 
@@ -494,3 +496,23 @@ def test_on_state_error_is_logged_not_raised(
     with caplog.at_level(logging.ERROR):
         client._dispatch_state(EntityState(key=7))
     assert "Error handling ESPHome entity state" in caplog.text
+
+
+def test_probe_leaves_connect_errors_to_the_caller(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pairing logs probe failures itself, so aioesphomeapi stays quiet."""
+    info = DeviceInfo(name="node")
+    cli = MagicMock()
+    cli.connect = AsyncMock()
+    cli.device_info_and_list_entities = AsyncMock(return_value=(info, [], []))
+    cli.disconnect = AsyncMock()
+    _patch_api_client(monkeypatch, cli)
+
+    device_info, _entities, _services = asyncio.run(
+        probe_esphome_device("10.0.0.5", 6053)
+    )
+
+    assert device_info is info
+    cli.connect.assert_awaited_once_with(login=True, log_errors=False)
+    cli.disconnect.assert_awaited_once_with(force=True)

@@ -245,6 +245,11 @@ def test_loading_prompts_for_key_without_error(
     asyncio.run(handler._on_pair_show_view("loading"))
 
     assert session.views == ["enter_key"]
+    handler._driver.error.assert_not_called()
+    handler._driver.log.assert_called_once()
+    assert handler._driver.log.call_args.args[0] == (
+        "10.0.0.5 needs an encryption key:"
+    )
 
 
 def test_probe_provisions_key_when_encryption_required(

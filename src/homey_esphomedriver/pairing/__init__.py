@@ -351,6 +351,7 @@ class DriverPairHandler:
         except Exception as err:
             self.mapped_device = None
             if prompt_key and needs_encryption_key(err):
+                self._driver.log(f"{self.host} needs an encryption key:", err)
                 return "enter_key"
             self._driver.error("ESPHome connect failed", err)
             if isinstance(err, ValueError):

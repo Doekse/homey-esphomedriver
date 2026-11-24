@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The pairing probe and key-install connects no longer log aioesphomeapi's "Connection error occurred" warnings. Pairing logs one line when a node asks for an encryption key and logs every other failure itself.
+
 ## [0.6.0] - 2026-11-12
 
 ### Breaking

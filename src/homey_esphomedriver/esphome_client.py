@@ -370,7 +370,11 @@ async def probe_esphome_device(
     client_info: str = DEFAULT_CLIENT_INFO,
     debug: DebugCallback | None = None,
 ) -> tuple[DeviceInfo, list[EntityInfo], list[UserService]]:
-    """One-shot probe for the pairing loading view."""
+    """One-shot probe for the pairing loading view.
+
+    aioesphomeapi does not log connect errors here; the caller decides how a
+    failure is logged and shown.
+    """
     if not host:
         raise ValueError("ESPHome host is required")
 
@@ -388,7 +392,7 @@ async def probe_esphome_device(
         noise_psk=noise_psk or None,
     )
     try:
-        await cli.connect(login=True)
+        await cli.connect(login=True, log_errors=False)
         device_info, entities, services = await cli.device_info_and_list_entities()
         if debug is not None:
             debug(
@@ -407,7 +411,11 @@ async def provision_noise_encryption_key(
     client_info: str = DEFAULT_CLIENT_INFO,
     debug: DebugCallback | None = None,
 ) -> str:
-    """Install a generated Noise PSK over ZERO_NOISE_PSK; never persist the zero key."""
+    """Install a generated Noise PSK over ZERO_NOISE_PSK; never persist the zero key.
+
+    A node that already has a key rejects the zero key. aioesphomeapi does not
+    log that here; the caller decides how a failure is logged and shown.
+    """
     if not host:
         raise ValueError("ESPHome host is required")
 
@@ -422,7 +430,7 @@ async def provision_noise_encryption_key(
         noise_psk=ZERO_NOISE_PSK,
     )
     try:
-        await cli.connect(login=True)
+        await cli.connect(login=True, log_errors=False)
         device_info = await cli.device_info()
         if not device_info.api_encryption_provisionable:
             raise RequiresEncryptionAPIError(
