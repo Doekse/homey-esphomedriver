@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from aioesphomeapi import (
+    APIConnectionError,
     DeviceInfo,
     EncryptionPlaintextAPIError,
     InvalidEncryptionKeyAPIError,
@@ -314,3 +315,39 @@ def test_probe_does_not_provision_when_user_psk_is_set(
         asyncio.run(handler._probe())
 
     assert provisioned is False
+
+
+def test_wrong_key_logs_without_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A rejected key is the user's to fix: a plain log line, no error."""
+    err = InvalidEncryptionKeyAPIError("bad key")
+
+    async def probe(*_args: Any, **_kwargs: Any) -> Any:
+        raise err
+
+    monkeypatch.setattr("homey_esphomedriver.pairing.probe_esphome_device", probe)
+    handler = _handler(noise_psk="wrong")
+    handler._driver.homey.translate = MagicMock(side_effect=lambda key: key)
+
+    with pytest.raises(ValueError, match="errors.invalid_encryption_key"):
+        asyncio.run(handler._try_pair(expected_id=None, prompt_key=False))
+
+    handler._driver.log.assert_called_once_with("ESPHome encryption key rejected:", err)
+    handler._driver.error.assert_not_called()
+
+
+def test_connect_failure_logs_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Failures other than a rejected key keep the error and its traceback."""
+    err = APIConnectionError("refused")
+
+    async def probe(*_args: Any, **_kwargs: Any) -> Any:
+        raise err
+
+    monkeypatch.setattr("homey_esphomedriver.pairing.probe_esphome_device", probe)
+    handler = _handler()
+    handler._driver.homey.translate = MagicMock(side_effect=lambda key: key)
+
+    with pytest.raises(ValueError, match="errors.cannot_connect"):
+        asyncio.run(handler._try_pair(expected_id=None, prompt_key=True))
+
+    handler._driver.error.assert_called_once_with("ESPHome connect failed", err)
+    handler._driver.log.assert_not_called()

@@ -345,7 +345,11 @@ class DriverPairHandler:
         *,
         prompt_key: bool,
     ) -> T | str:
-        """Run connect work; map encryption misses to ``enter_key``."""
+        """Run connect work; map encryption misses to ``enter_key``.
+
+        A rejected key is the user's to fix and the view shows it, so it is
+        logged without a traceback.
+        """
         try:
             return await run()
         except Exception as err:
@@ -353,7 +357,10 @@ class DriverPairHandler:
             if prompt_key and needs_encryption_key(err):
                 self._driver.log(f"{self.host} needs an encryption key:", err)
                 return "enter_key"
-            self._driver.error("ESPHome connect failed", err)
+            if needs_encryption_key(err):
+                self._driver.log("ESPHome encryption key rejected:", err)
+            else:
+                self._driver.error("ESPHome connect failed", err)
             if isinstance(err, ValueError):
                 raise
             raise ValueError(self._t(error_key(err))) from err
