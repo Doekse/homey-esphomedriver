@@ -321,3 +321,26 @@ def test_ready_hook_runs_after_queued_settings() -> None:
 
     asyncio.run(_login(device, info, [OFFSET]))
     assert events == ["ready True"]
+
+
+@pytest.mark.parametrize(("debug", "logged"), [(False, False), (True, True)])
+def test_sighting_pings_and_logs_only_in_debug(
+    monkeypatch: pytest.MonkeyPatch, debug: bool, logged: bool
+) -> None:
+    """Homey repeats sightings while connected; the line is debug-only."""
+    monkeypatch.setattr(
+        "homey_esphomedriver.esphome_util.is_debug_enabled", lambda: debug
+    )
+    device = _device()
+    client = MagicMock()
+    client.request_connect = AsyncMock()
+    device._client = client
+
+    asyncio.run(
+        device.on_discovery_last_seen_changed(SimpleNamespace(address="192.0.2.1"))
+    )
+
+    client.request_connect.assert_awaited_once_with()
+    assert device.log.called is logged
+    if logged:
+        device.log.assert_called_once_with("[dbg]", "ESPHome device seen at 192.0.2.1")

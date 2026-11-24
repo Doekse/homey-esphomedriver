@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The pairing probe and key-install connects no longer log aioesphomeapi's "Connection error occurred" warnings. Pairing logs one line when a node asks for an encryption key and logs every other failure itself.
 - Pairing logs a rejected encryption key as one plain line instead of an error with a traceback.
+- The line for each Homey mDNS sighting of a device is debug-only. Homey repeats sightings while the device is connected.
+- `EspHomeDevice.debug` writes only when `DEBUG` is enabled in `env.json`, the same as `EspHomeDriver.debug`.
 
 ## [0.6.0] - 2026-11-12
 

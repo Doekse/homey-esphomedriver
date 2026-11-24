@@ -24,6 +24,7 @@ from homey_esphomedriver.esphome_client import (
 from homey_esphomedriver.esphome_driver import EspHomeDriver
 from homey_esphomedriver.esphome_util import (
     changed_values,
+    debug_log,
     device_info_settings,
     error_key,
     normalize_mac,
@@ -124,6 +125,10 @@ class EspHomeDevice(Device[EspHomeDriver]):
 
         Do not override :meth:`on_uninit`.
         """
+
+    def debug(self, *args: object) -> None:
+        """Write a debug log line when ``DEBUG`` is enabled in ``env.json``."""
+        debug_log(self.log, *args)
 
     def register_capability(
         self,
@@ -291,8 +296,8 @@ class EspHomeDevice(Device[EspHomeDriver]):
     async def on_discovery_last_seen_changed(
         self, discovery_result: DiscoveryResult
     ) -> None:
-        """Connect immediately when Homey rediscovers the node, skipping backoff."""
-        self.log(f"ESPHome device last seen updated ({discovery_result.address})")
+        """Homey saw the node: dial when idle, or ping a live session."""
+        self.debug(f"ESPHome device seen at {discovery_result.address}")
         client = self._client
         if client is not None:
             await client.request_connect()
