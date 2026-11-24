@@ -52,7 +52,7 @@ Position and tilt are 0–1 on both sides; 0 is closed.
 
 | Capability | Reads | Sets | Mapping |
 | --- | :---: | :---: | --- |
-| `windowcoverings_state` | ✓ | ✓ | `up` / `down` / `idle` from the current operation. Setting `up` opens, `down` closes, `idle` stops. |
+| `windowcoverings_state` | ✓ | ✓ | `up` / `down` / `idle` from the current operation. Setting `up` opens, `down` closes, `idle` stops, including the tilt on a cover that moves it separately. |
 | `windowcoverings_set` | ✓ | ✓ | Position |
 | `windowcoverings_tilt_set` | ✓ | ✓ | Tilt |
 | `windowcoverings_tilt_up` | | ✓ | Tilt to 1 |

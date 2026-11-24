@@ -261,6 +261,15 @@ def test_cover_window_covering_is_closed_only_when_idle() -> None:
     assert _set("windowcoverings_closed", entity, False) == {"position": 1.0}
 
 
+def test_cover_stop_also_stops_a_separate_tilt() -> None:
+    entity = _entity(CoverInfo(supports_stop=True, supports_stop_tilt=True))
+    assert _set("windowcoverings_state", entity, "idle") == {
+        "stop": True,
+        "stop_tilt": True,
+    }
+    assert _set("windowcoverings_state", entity, "up") == {"position": 1.0}
+
+
 def test_fan_oscillating() -> None:
     entity = _entity(FanInfo(supports_oscillation=True))
     assert _report("oscillating", entity, FanState(oscillating=True)) is True

@@ -24,11 +24,14 @@ def _report_state(state: Any, entity: BoundEntity) -> str | None:
 def _set_state(
     value: Any, opts: Mapping[str, Any], entity: BoundEntity
 ) -> dict[str, Any]:
-    del opts, entity
+    del opts
     if value == "up":
         return {"position": 1.0}
     if value == "down":
         return {"position": 0.0}
+    # Homey has one stop; a cover that moves its tilt separately stops both.
+    if getattr(entity.info, "supports_stop_tilt", False):
+        return {"stop": True, "stop_tilt": True}
     return {"stop": True}
 
 

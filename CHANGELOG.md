@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The line for each Homey mDNS sighting of a device is debug-only. Homey repeats sightings while the device is connected.
 - `EspHomeDevice.debug` writes only when `DEBUG` is enabled in `env.json`, the same as `EspHomeDriver.debug`.
 
+### Fixed
+
+- Stopping a cover from Homey (`windowcoverings_state` set to `idle`) also stops its tilt when the cover moves its tilt separately (`supports_stop_tilt`).
+
 ## [0.6.0] - 2026-11-12
 
 ### Breaking
