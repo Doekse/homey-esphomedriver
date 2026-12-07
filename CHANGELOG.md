@@ -7,22 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-07
+
 ### Changed
 
-- A failed connect or an unexpected disconnect no longer waits for the next Homey mDNS sighting: `ReconnectLogic` keeps retrying on its own backoff, and a sighting only speeds up a pending retry. A node whose handshake was reset no longer stays offline until the app restarts.
-- The pairing probe and key-install connects no longer log aioesphomeapi's "Connection error occurred" warnings. Pairing logs one line when a node asks for an encryption key and logs every other failure itself.
-- Pairing logs a rejected encryption key as one plain line instead of an error with a traceback.
+- Requires aioesphomeapi 46.30.1 or later. With the timezone passed in, aioesphomeapi no longer loads tzlocal, which saves about 7 MB on the first connect.
+- `EspHomeClient`, `probe_esphome_device` and `provision_noise_encryption_key` take an optional `timezone` argument (an IANA name).
 - The line for each Homey mDNS sighting of a device is debug-only. Homey repeats sightings while the device is connected.
 - `EspHomeDevice.debug` writes only when `DEBUG` is enabled in `env.json`, the same as `EspHomeDriver.debug`.
-- Requires aioesphomeapi 46.30.1 or later. With the timezone passed in, aioesphomeapi no longer loads tzlocal, which saves about 7 MB on the first connect.
-- `EspHomeClient`, `probe_esphome_device` and `provision_noise_encryption_key` take a `timezone` argument (an IANA name).
+- The pairing probe and key-install connects no longer log aioesphomeapi's "Connection error occurred" warnings. Pairing logs one line when a node asks for an encryption key and logs every other failure itself.
+- Pairing logs a rejected encryption key as one plain line instead of an error with a traceback.
 
 ### Fixed
 
+- A failed connect or an unexpected disconnect no longer waits for the next Homey mDNS sighting: `ReconnectLogic` keeps retrying on its own backoff, and a sighting only speeds up a pending retry. A node whose handshake was reset no longer stays offline until the app restarts.
 - A node that asks for the time gets the Homey's timezone instead of the one aioesphomeapi detected in the app container. When the Homey's timezone changes, each device reconnects once to pass on the new zone.
-
-### Fixed
-
 - Stopping a cover from Homey (`windowcoverings_state` set to `idle`) also stops its tilt when the cover moves its tilt separately (`supports_stop_tilt`).
 
 ## [0.6.0] - 2026-11-12
@@ -173,7 +172,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Brand product filters via the driver compose `esphome` object.
 - `esphome-homey sync` to copy Homey Compose templates into the app.
 
-[unreleased]: https://github.com/Doekse/homey-esphomedriver/compare/v0.6.0...HEAD
+[unreleased]: https://github.com/Doekse/homey-esphomedriver/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.6.1
 [0.6.0]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.5.0
 [0.4.1]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.4.1
