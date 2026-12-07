@@ -382,6 +382,7 @@ class DriverPairHandler:
                     self.port,
                     noise_psk=noise_psk,
                     client_info=self._driver.brand_profile.client_info,
+                    timezone=self._driver.homey.clock.get_timezone(),
                     debug=self._driver.debug,
                 )
                 return device_info, entities, noise_psk
@@ -396,6 +397,7 @@ class DriverPairHandler:
                     host,
                     self.port,
                     client_info=self._driver.brand_profile.client_info,
+                    timezone=self._driver.homey.clock.get_timezone(),
                     debug=self._driver.debug,
                 )
 

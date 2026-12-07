@@ -290,6 +290,44 @@ def test_probe_provisions_key_when_encryption_required(
     assert used_psk == "generated-psk"
 
 
+def test_probe_and_key_install_get_the_homey_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    info = DeviceInfo(name="node", mac_address="AA:BB:CC:DD:EE:FF")
+    timezones: list[str | None] = []
+
+    async def probe(
+        host: str,
+        port: int,
+        *,
+        noise_psk: str | None = None,
+        timezone: str | None = None,
+        **_kwargs: Any,
+    ) -> tuple[DeviceInfo, list[Any], list[Any]]:
+        timezones.append(timezone)
+        if noise_psk is None:
+            raise RequiresEncryptionAPIError("need key")
+        return info, [], []
+
+    async def provision(
+        *_args: Any, timezone: str | None = None, **_kwargs: Any
+    ) -> str:
+        timezones.append(timezone)
+        return "generated-psk"
+
+    monkeypatch.setattr("homey_esphomedriver.pairing.probe_esphome_device", probe)
+    monkeypatch.setattr(
+        "homey_esphomedriver.pairing.provision_noise_encryption_key",
+        provision,
+    )
+    handler = _handler(noise_psk=None)
+    handler._driver.homey.clock.get_timezone.return_value = "Europe/Amsterdam"
+
+    asyncio.run(handler._probe())
+
+    assert timezones == ["Europe/Amsterdam"] * 3
+
+
 def test_probe_does_not_provision_when_user_psk_is_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

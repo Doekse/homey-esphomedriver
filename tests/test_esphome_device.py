@@ -52,9 +52,19 @@ def _device(
     device.warnings: list[str] = []
     device.store_writes: list[tuple[str, Any]] = []
     device.values: list[tuple[str, Any]] = []
+    device.timezone_listeners: list[Any] = []
     device.homey = SimpleNamespace(
         translate=lambda key, **tags: f"{key}:{next(iter(tags.values()), '')}",
         set_timeout=lambda callback, _ms: device.timeouts.append(callback),
+        clock=SimpleNamespace(
+            get_timezone=lambda: "Europe/Amsterdam",
+            on_timezone_change=device.timezone_listeners.append,
+            remove_listener=lambda event, f: (
+                device.timezone_listeners.remove(f)
+                if event == "timezoneChange"
+                else None
+            ),
+        ),
     )
     device.set_warning = AsyncMock(
         side_effect=lambda message: device.warnings.append(message)
@@ -344,3 +354,54 @@ def test_sighting_pings_and_logs_only_in_debug(
     assert device.log.called is logged
     if logged:
         device.log.assert_called_once_with("[dbg]", "ESPHome device seen at 192.0.2.1")
+
+
+def test_client_is_built_with_the_homey_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "homey_esphomedriver.esphome_util.is_debug_enabled", lambda: False
+    )
+    device = _device(store={"address": "192.0.2.1"})
+    device._mac = "aabbccddeeff"
+
+    client = device._create_client()
+
+    assert client is not None
+    assert client._timezone == "Europe/Amsterdam"
+
+
+def test_timezone_change_restarts_a_running_session() -> None:
+    device = _device()
+    old = MagicMock()
+    old.stop = AsyncMock()
+    device._client = old
+    device._ensure_client_started = AsyncMock()  # type: ignore[method-assign]
+
+    asyncio.run(device._on_timezone_change("America/Chicago"))
+
+    old.stop.assert_awaited_once_with()
+    device._ensure_client_started.assert_awaited_once_with()
+
+
+def test_timezone_change_leaves_a_device_without_a_session_alone() -> None:
+    device = _device()
+    device._ensure_client_started = AsyncMock()  # type: ignore[method-assign]
+
+    asyncio.run(device._on_timezone_change("America/Chicago"))
+
+    device._ensure_client_started.assert_not_awaited()
+
+
+def test_uninit_removes_the_timezone_listener(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = EspHomeDevice.__mro__[1]
+    monkeypatch.setattr(base, "on_init", AsyncMock(), raising=False)
+    monkeypatch.setattr(base, "on_uninit", AsyncMock(), raising=False)
+    device = _device()
+    device.get_data = lambda: {"id": "aabbccddeeff"}  # type: ignore[method-assign]
+
+    asyncio.run(device.on_init())
+    assert device.timezone_listeners == [device._on_timezone_change]
+
+    asyncio.run(device.on_uninit())
+    assert device.timezone_listeners == []
