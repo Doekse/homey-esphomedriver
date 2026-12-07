@@ -236,25 +236,26 @@ def test_request_connect_without_reconnect_is_noop() -> None:
     asyncio.run(run())
 
 
-def test_connect_error_pauses_until_sighting() -> None:
-    """A failed dial does not schedule another attempt at the stored address."""
+def test_connect_error_keeps_reconnect_running() -> None:
+    """A failed dial leaves ReconnectLogic's own backoff retrying."""
 
     async def run() -> None:
         client = _client()
         client._on_state = AsyncMock()
         reconnect = MagicMock()
+        reconnect.stop = AsyncMock()
         client._reconnect = reconnect
 
-        await client._handle_connect_error(APIConnectionError("refused"))
+        await client._handle_connect_error(APIConnectionError("reset"))
 
-        assert client._paused is True
-        assert reconnect._is_stopped is True
+        reconnect.stop.assert_not_awaited()
+        assert client._reconnect is reconnect
 
     asyncio.run(run())
 
 
-def test_disconnect_pauses_until_sighting() -> None:
-    """A drop waits for the next Homey sighting instead of redialing."""
+def test_disconnect_keeps_reconnect_running() -> None:
+    """A drop is redialed by ReconnectLogic without waiting for a sighting."""
 
     async def run() -> None:
         client = _client()
@@ -265,40 +266,23 @@ def test_disconnect_pauses_until_sighting() -> None:
 
         await client._handle_disconnect(False)
 
-        assert client._paused is True
-        assert reconnect._is_stopped is True
+        assert reconnect._is_stopped is not True
+        assert client._reconnect is reconnect
 
     asyncio.run(run())
 
 
-def test_request_connect_restarts_paused_session(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A sighting after a pause dials once."""
-    created = MagicMock()
-    created.start = AsyncMock()
-    monkeypatch.setattr(
-        "homey_esphomedriver.esphome_client.ReconnectLogic",
-        lambda **_kwargs: created,
-    )
+def test_request_connect_notifies_reconnect() -> None:
+    """A sighting nudges a pending connect instead of rebuilding the session."""
 
     async def run() -> None:
         client = _client()
-        on_state = AsyncMock()
-        client._on_state = on_state
-        client._paused = True
-        old = MagicMock()
-        old.stop = AsyncMock()
-        client._reconnect = old
-        client._cli = MagicMock()
-        client._cli.disconnect = AsyncMock()
+        reconnect = MagicMock()
+        client._reconnect = reconnect
 
         await client.request_connect()
 
-        old.stop.assert_awaited()
-        created.start.assert_awaited()
-        assert client._paused is False
-        assert client._reconnect is created
+        reconnect.notify_device_seen.assert_called_once()
 
     asyncio.run(run())
 

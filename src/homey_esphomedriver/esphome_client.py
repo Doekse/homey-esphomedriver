@@ -114,7 +114,6 @@ class EspHomeClient:
         self._on_state: StateCallback | None = None
         self._cli: APIClient | None = None
         self._reconnect: ReconnectLogic | None = None
-        self._paused = False
         self._device_info: DeviceInfo | None = None
         self._state = SessionState.DISCONNECTED
 
@@ -166,7 +165,6 @@ class EspHomeClient:
         if self._reconnect is not None:
             return
 
-        self._paused = False
         await self._ensure_stopped()
         self._on_state = on_state
         self._cli = self._create_client()
@@ -205,14 +203,7 @@ class EspHomeClient:
             await self.start(on_state)
 
     async def request_connect(self) -> None:
-        """Homey saw the node: dial once, kick a pending connect, or ping."""
-        if self._paused:
-            if self._on_state is None:
-                return
-            on_state = self._on_state
-            await self._ensure_stopped()
-            await self.start(on_state)
-            return
+        """Homey saw the node: kick a pending connect now, or ping."""
         if self._reconnect is None:
             return
         self._reconnect.notify_device_seen()
@@ -331,7 +322,6 @@ class EspHomeClient:
         # Stopping the session closes the socket; that is not a Homey unavailable.
         if self._on_state is None:
             return
-        self._wait_for_sighting()
         if self._on_disconnected is not None:
             await self._on_disconnected(expected_disconnect)
 
@@ -351,15 +341,6 @@ class EspHomeClient:
             # Keep _on_state so a later discovery address change can restart.
             await self._reconnect.stop()
             self._reconnect = None
-        else:
-            self._wait_for_sighting()
-
-    def _wait_for_sighting(self) -> None:
-        """Stop ReconnectLogic from dialing the stored address again."""
-        if self._reconnect is None or self._paused:
-            return
-        self._paused = True
-        self._reconnect._is_stopped = True
 
 
 async def probe_esphome_device(
