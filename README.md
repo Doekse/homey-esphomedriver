@@ -30,10 +30,10 @@ This module requires Homey Apps SDK v3.
 $ pip install homey-esphomedriver
 ```
 
-Homey apps declare it next to `aioesphomeapi` in `app.json` / `.homeycompose/app.json`:
+Homey apps declare it in `app.json` / `.homeycompose/app.json`. It installs `aioesphomeapi` itself and sets the minimum version:
 
 ```json
-"pythonPackages": ["aioesphomeapi", "homey-esphomedriver"]
+"pythonPackages": ["homey-esphomedriver"]
 ```
 
 Also checkout `[aioesphomeapi](https://github.com/esphome/aioesphomeapi)` if you want to talk to the ESPHome Native API directly, without `homey-esphomedriver`.
@@ -293,7 +293,7 @@ A brand app is a normal Homey Python app. Add one driver per product with `espho
 
 ```bash
 $ homey app create
-$ homey app dependencies add aioesphomeapi homey-esphomedriver
+$ homey app dependencies add homey-esphomedriver
 $ esphome-homey driver aq-1 --project EverythingSmart.AQ-1 --name "AQ-1" --class sensor
 ```
 
