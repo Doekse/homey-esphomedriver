@@ -1,9 +1,9 @@
 """Per-device Native API session used by pairing and runtime.
 
 Homey keeps one ESPHome node per device. Pairing uses the free function
-:func:`probe_esphome_device`. A runtime device dials once; a failure or
-drop waits for the next Homey discovery sighting instead of redialing
-the stored address.
+:func:`probe_esphome_device`. A runtime device keeps redialing after a
+failure or drop, and a Homey discovery sighting only brings the next
+attempt forward.
 
 Commands are gated on :attr:`SessionState.READY` so Homey defaults cannot
 reach the node before the initial state dump has been applied.
@@ -32,7 +32,6 @@ from aioesphomeapi import (
 )
 
 from homey_esphomedriver.esphome_util import (
-    is_device_mismatch,
     normalize_mac,
     should_stop_reconnect,
 )
@@ -59,8 +58,8 @@ class SessionState(Enum):
 class EspHomeClient:
     """Native API session for one ESPHome node.
 
-    Runtime devices call :meth:`start` for one dial. A failure or drop
-    waits for :meth:`request_connect`. Commands stay gated until
+    Runtime devices call :meth:`start` once and the session reconnects on its
+    own; :meth:`request_connect` skips the wait. Commands stay gated until
     ``on_connected`` returns so Homey ``set_settings`` / ``set_available``
     cannot race native API writes.
     """
@@ -89,7 +88,7 @@ class EspHomeClient:
             port: Native API port.
             name: Hostname used by ReconnectLogic logs.
             noise_psk: Noise encryption key, or ``None`` for plaintext.
-            expected_mac: Paired MAC; a mismatch stops reconnect at that address.
+            expected_mac: Paired MAC; a node with another MAC is rejected.
             client_info: Name shown on the node for this Homey client.
             timezone: IANA timezone sent to a node that asks for the time;
                 ``None`` lets aioesphomeapi detect one.
@@ -194,17 +193,16 @@ class EspHomeClient:
         self._device_info = None
 
     async def update_endpoint(self, *, host: str, port: int) -> None:
-        """Feed a discovery address into the live client, or rebuild on port change."""
-        if self._cli is not None and self._reconnect is not None and port == self._port:
-            self._host = host
-            self._cli.add_addresses([host])
-            return
-        on_state = self._on_state
+        """Rebuild the session at a new address.
+
+        The old address is dropped: another node may hold it by now.
+        """
         self._host = host
         self._port = port
         await self._ensure_stopped()
-        if on_state is not None:
-            await self.start(on_state)
+        # Read after the await: stop() may have run in the meantime.
+        if self._on_state is not None:
+            await self.start(self._on_state)
 
     async def request_connect(self) -> None:
         """Homey saw the node: kick a pending connect now, or ping."""
@@ -287,9 +285,10 @@ class EspHomeClient:
         if ready is not None:
             await asyncio.gather(ready, return_exceptions=True)
 
-        if self._cli is not None:
-            await self._cli.disconnect(force=True)
-            self._cli = None
+        # Cleared before the await, so an overlapping call cannot drop a newer one.
+        cli, self._cli = self._cli, None
+        if cli is not None:
+            await cli.disconnect(force=True)
 
     async def _handle_connect(self) -> None:
         """List entities and re-subscribe whenever ReconnectLogic logs in."""
@@ -309,7 +308,10 @@ class EspHomeClient:
                 self._on_entities(entities)
             cli.subscribe_states(self._dispatch_state)
             self._state = SessionState.CONNECTED
-        except APIConnectionError:
+        except APIConnectionError as error:
+            # The disconnect below counts as expected, so nothing else says why.
+            if self._on_state is not None:
+                _LOGGER.warning("%s: Could not read entities: %s", cli.log_name, error)
             self._state = SessionState.DISCONNECTED
             # ReconnectLogic only schedules another attempt after on_stop.
             await cli.disconnect()
@@ -339,13 +341,10 @@ class EspHomeClient:
         if self._reconnect is None:
             return
         if should_stop_reconnect(error):
-            self._on_state = None
-            await self._reconnect.stop()
-            self._reconnect = None
-        elif is_device_mismatch(error):
-            # Keep _on_state so a later discovery address change can restart.
-            await self._reconnect.stop()
-            self._reconnect = None
+            # Keep _on_state so a new address can start over. Clear the
+            # reference first: stop() cancels the connect task running this.
+            reconnect, self._reconnect = self._reconnect, None
+            await reconnect.stop()
 
 
 async def probe_esphome_device(

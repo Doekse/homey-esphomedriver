@@ -14,7 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A changed IP address replaces the old one instead of being added after it, so a node that has taken over the old address is no longer dialed.
+- A rejected encryption key or password now stops the session, where each discovery sighting used to redial it. A new address from discovery starts it again.
+- A login whose entity list fails logs the error.
 - Homey no longer warns that the hue and saturation listeners were already registered.
+- A name or MAC mismatch keeps being retried on the reconnect backoff instead of waiting for a discovery sighting.
 
 ## [0.6.1] - 2026-12-07
 
