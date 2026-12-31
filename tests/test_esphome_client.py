@@ -12,8 +12,11 @@ import pytest
 from aioesphomeapi import (
     ZERO_NOISE_PSK,
     APIConnectionError,
+    BadMACAddressAPIError,
+    BadNameAPIError,
     DeviceInfo,
     EntityState,
+    InvalidEncryptionKeyAPIError,
     RequiresEncryptionAPIError,
     SwitchInfo,
 )
@@ -132,51 +135,111 @@ def test_stop_suppresses_disconnect_hook() -> None:
     asyncio.run(run())
 
 
-def test_update_endpoint_adds_address_without_restart() -> None:
-    """Same-port discovery appends the IP and leaves ReconnectLogic running."""
+def test_update_endpoint_dials_only_the_new_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The old address may belong to another node by now, so it is dropped."""
 
     async def run() -> None:
         client = _client()
-        client._on_state = AsyncMock()
-        api = MagicMock()
-        api.add_addresses = MagicMock(return_value=True)
-        api.disconnect = AsyncMock()
-        client._cli = api
-        reconnect = MagicMock()
-        reconnect.stop = AsyncMock()
-        client._reconnect = reconnect
-        client._state = SessionState.READY
+        client._on_state = on_state = AsyncMock()
+        old_api = MagicMock()
+        old_api.disconnect = AsyncMock()
+        client._cli = old_api
+        client._reconnect = MagicMock(stop=AsyncMock())
+        client.start = AsyncMock()
 
         await client.update_endpoint(host="192.0.2.2", port=6053)
 
-        api.add_addresses.assert_called_once_with(["192.0.2.2"])
+        old_api.add_addresses.assert_not_called()
+        old_api.disconnect.assert_awaited_once_with(force=True)
+        client.start.assert_awaited_once_with(on_state)
         assert client.host == "192.0.2.2"
-        assert client._reconnect is reconnect
-        reconnect.stop.assert_not_awaited()
-        api.disconnect.assert_not_awaited()
-        assert client.state is SessionState.READY
 
     asyncio.run(run())
 
 
-def test_update_endpoint_restarts_without_reconnect() -> None:
-    """A stopped reconnect (MAC mismatch) still rebuilds on a new address."""
+@pytest.mark.parametrize(("stopped", "sessions"), [(True, 1), (False, 2)])
+def test_call_during_a_rebuild(
+    monkeypatch: pytest.MonkeyPatch, stopped: bool, sessions: int
+) -> None:
+    """A stop or a second address change can arrive while the old one closes."""
+
+    async def close(**_: Any) -> None:
+        await asyncio.sleep(0)
+
+    reconnect = MagicMock(
+        side_effect=lambda **_: MagicMock(start=AsyncMock(), stop=close)
+    )
+    monkeypatch.setattr("homey_esphomedriver.esphome_client.ReconnectLogic", reconnect)
 
     async def run() -> None:
         client = _client()
-        client._on_state = None
-        api = MagicMock()
-        api.add_addresses = MagicMock()
-        api.disconnect = AsyncMock()
-        client._cli = api
-        client._reconnect = None
+        client._create_client = lambda: MagicMock(disconnect=close)
+        await client.start(MagicMock())
+        other = (
+            client.stop()
+            if stopped
+            else client.update_endpoint(host="192.0.2.3", port=6053)
+        )
+        await asyncio.gather(client.update_endpoint(host="192.0.2.2", port=6053), other)
+
+        assert reconnect.call_count == sessions
+        assert (client._cli is None) is stopped
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        BadMACAddressAPIError("wrong node", "garage", "001122334455"),
+        BadNameAPIError("wrong node", "garage"),
+    ],
+)
+def test_wrong_node_at_the_address_is_retried(error: Exception) -> None:
+    """The paired node may come back at the same address."""
+
+    async def run() -> None:
+        client = _client()
+        client._on_state = AsyncMock()
+        client._reconnect = reconnect = MagicMock(stop=AsyncMock())
+
+        await client._handle_connect_error(error)
+
+        reconnect.stop.assert_not_awaited()
+        assert client._reconnect is reconnect
+
+    asyncio.run(run())
+
+
+def test_rejected_key_stops_dialing_until_a_new_address() -> None:
+    """Runs the real ReconnectLogic, whose stop() cancels the failing attempt."""
+
+    async def run() -> None:
+        dials: list[None] = []
+
+        async def reject(**_: Any) -> None:
+            dials.append(None)
+            await asyncio.sleep(0)
+            raise InvalidEncryptionKeyAPIError("bad key")
+
+        cli = MagicMock(log_name="node", cached_device_has_deep_sleep=None)
+        cli.start_resolve_host = reject
+        cli.disconnect = AsyncMock()
+        client = _client()
+        client._create_client = lambda: cli
+
+        await client.start(MagicMock())
+        await asyncio.sleep(0.01)
+        await client.request_connect()
+        await asyncio.sleep(0.01)
+        assert len(dials) == 1
 
         await client.update_endpoint(host="192.0.2.2", port=6053)
-
-        api.add_addresses.assert_not_called()
-        api.disconnect.assert_awaited()
-        assert client.host == "192.0.2.2"
-        assert client._cli is None
+        await asyncio.sleep(0.01)
+        assert len(dials) == 2
+        await client.stop()
 
     asyncio.run(run())
 
@@ -225,7 +288,7 @@ def test_request_connect_notifies_device_seen() -> None:
 
 
 def test_request_connect_without_reconnect_is_noop() -> None:
-    """No running ReconnectLogic (stopped on auth or MAC mismatch) means no kick."""
+    """No running ReconnectLogic (stopped on an auth error) means no kick."""
 
     async def run() -> None:
         client = _client()
