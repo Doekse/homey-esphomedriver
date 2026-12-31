@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires aioesphomeapi 46.37.0 or later. A node that advertises a keepalive interval longer than 60 seconds is pinged at that interval, so it is woken less often and a silent drop takes longer to notice.
+- The app template and docs list only `homey-esphomedriver` in `pythonPackages`, which installs aioesphomeapi itself.
+
 ### Fixed
 
 - Homey no longer warns that the hue and saturation listeners were already registered.

@@ -54,7 +54,7 @@ A dedicated Homey app gives users the app they would actually expect to search f
 Typical setup:
 
 1. Create a Homey Python app: `homey app create`
-2. Add the packages: `homey app dependencies add aioesphomeapi homey-esphomedriver`
+2. Add the package: `homey app dependencies add homey-esphomedriver`
 3. Add one Homey driver per product: `esphome-homey driver aq-1 --project Brand.AQ-1`. This also copies the Compose templates (`esphome-homey sync`) and writes a `driver.compose.json` with `$extends: ["esphome-defaults"]` and `esphome.projects` set
 4. List the product's `capabilities` in `driver.compose.json` and bind them in the device's `on_esphome_init`
 5. Add the product names, icons and PNG store images, and publish using the Homey CLI
