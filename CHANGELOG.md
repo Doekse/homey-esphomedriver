@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A connect error is logged when its cause is new since the last login, instead of on every retry. A rejected key or password says that retrying stopped.
+- A dropped connection logs the node and the reason.
 - Requires aioesphomeapi 46.37.0 or later. A node that advertises a keepalive interval longer than 60 seconds is pinged at that interval, so it is woken less often and a silent drop takes longer to notice.
 - The app template and docs list only `homey-esphomedriver` in `pythonPackages`, which installs aioesphomeapi itself.
 

@@ -14,6 +14,7 @@ from aioesphomeapi import (
     APIConnectionError,
     BadMACAddressAPIError,
     BadNameAPIError,
+    ConnectionClosedEvent,
     DeviceInfo,
     EntityState,
     InvalidEncryptionKeyAPIError,
@@ -603,3 +604,31 @@ def test_probe_leaves_connect_errors_to_the_caller(
     assert device_info is info
     cli.connect.assert_awaited_once_with(login=True, log_errors=False)
     cli.disconnect.assert_awaited_once_with(force=True)
+
+
+def test_drop_is_logged_with_its_reason(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A goodbye from the node or our own stop is not a drop."""
+    monkeypatch.setattr(logging.getLogger("homey_esphomedriver"), "propagate", True)
+    monkeypatch.setattr(
+        "homey_esphomedriver.esphome_client.ReconnectLogic",
+        MagicMock(return_value=MagicMock(start=AsyncMock())),
+    )
+
+    async def run() -> None:
+        client = _client()
+        cli = MagicMock(log_name="node")
+        client._create_client = lambda: cli
+        await client.start(MagicMock())
+        closed = cli.add_connection_closed_callback.call_args.args[0]
+
+        closed(ConnectionClosedEvent(expected_disconnect=True))
+        closed(ConnectionClosedEvent())
+        closed(ConnectionClosedEvent(error=APIConnectionError("no pong")))
+
+        assert [record.getMessage() for record in caplog.records] == [
+            "node: Connection lost: no pong"
+        ]
+
+    asyncio.run(run())
