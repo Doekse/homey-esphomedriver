@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-31
+
 ### Changed
 
 - A connect error is logged when its cause is new since the last login, instead of on every retry. A rejected key or password says that retrying stopped.
@@ -187,7 +189,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Brand product filters via the driver compose `esphome` object.
 - `esphome-homey sync` to copy Homey Compose templates into the app.
 
-[unreleased]: https://github.com/Doekse/homey-esphomedriver/compare/v0.6.1...HEAD
+[unreleased]: https://github.com/Doekse/homey-esphomedriver/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.6.2
 [0.6.1]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.6.1
 [0.6.0]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Doekse/homey-esphomedriver/releases/tag/v0.5.0
