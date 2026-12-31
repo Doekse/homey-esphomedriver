@@ -23,6 +23,7 @@ from aioesphomeapi import (
     ZERO_NOISE_PSK,
     APIClient,
     APIConnectionError,
+    ConnectionClosedEvent,
     DeviceInfo,
     EntityInfo,
     EntityState,
@@ -170,7 +171,14 @@ class EspHomeClient:
 
         await self._ensure_stopped()
         self._on_state = on_state
-        self._cli = self._create_client()
+        cli = self._cli = self._create_client()
+
+        def log_drop(event: ConnectionClosedEvent) -> None:
+            # ReconnectLogic turns off the library's own line for this.
+            if event.error is not None and not event.expected_disconnect:
+                _LOGGER.warning("%s: Connection lost: %s", cli.log_name, event.error)
+
+        cli.add_connection_closed_callback(log_drop)
         self._reconnect = ReconnectLogic(
             client=self._cli,
             on_connect=self._handle_connect,
