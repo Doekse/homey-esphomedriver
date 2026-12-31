@@ -319,6 +319,9 @@ class CapabilityBindings:
                 continue
             if any(self._bindings[member].custom_set for member in members):
                 continue
+            for member in members:
+                # The combined listener replaces these; Homey warns on a second.
+                self._device._capability_listeners.pop(member, None)
             self._device.register_multiple_capability_listener(
                 list(members), self._multi_listener(ref, multi, members)
             )
