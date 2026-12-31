@@ -355,6 +355,24 @@ def test_hue_and_saturation_are_set_together_once_both_are_bound() -> None:
     asyncio.run(run())
 
 
+def test_combined_listener_replaces_the_single_ones() -> None:
+    """Homey warns when a listener is registered over another."""
+    device, bindings = _bindings("light_hue", "light_saturation")
+    replaced: list[str] = []
+
+    def register_multiple(capability_ids: list[str], _listener: Any) -> None:
+        replaced.extend(i for i in capability_ids if i in device._capability_listeners)
+
+    device.register_multiple_capability_listener = register_multiple  # type: ignore[method-assign]
+
+    async def run() -> None:
+        bindings.register_capability("light_hue", "light", "Status LED")
+        bindings.register_capability("light_saturation", "light", "Status LED")
+
+    asyncio.run(run())
+    assert replaced == []
+
+
 def test_light_mode_switches_to_the_color_the_device_holds() -> None:
     async def run() -> None:
         device, bindings = _bindings("light_mode", "light_hue", "light_saturation")
