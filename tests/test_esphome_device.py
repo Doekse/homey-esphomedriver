@@ -13,8 +13,10 @@ from aioesphomeapi import (
     APIConnectionError,
     DeviceInfo,
     EntityInfo,
+    InvalidEncryptionKeyAPIError,
     NumberInfo,
     NumberState,
+    SocketAPIError,
     SwitchInfo,
     SwitchState,
 )
@@ -405,3 +407,34 @@ def test_uninit_removes_the_timezone_listener(monkeypatch: pytest.MonkeyPatch) -
 
     asyncio.run(device.on_uninit())
     assert device.timezone_listeners == []
+
+
+def test_connect_error_is_logged_once_per_cause_until_a_login() -> None:
+    async def run() -> None:
+        device = _device()
+        error = SocketAPIError("refused")
+
+        await device._on_connect_error(error)
+        await device._on_connect_error(error)
+        assert device.error.call_count == 1
+
+        await _login(device, DeviceInfo(name="kitchen"), [])
+        await device._on_connect_error(error)
+        assert device.error.call_count == 2
+
+    asyncio.run(run())
+
+
+def test_rejected_key_says_retrying_stopped_each_time() -> None:
+    """A new address restarts the session, so the same rejection can return."""
+
+    async def run() -> None:
+        device = _device()
+
+        await device._on_connect_error(InvalidEncryptionKeyAPIError("bad key"))
+        await device._on_connect_error(InvalidEncryptionKeyAPIError("bad key"))
+
+        assert device.error.call_count == 2
+        assert "not retrying until" in device.error.call_args.args[0]
+
+    asyncio.run(run())

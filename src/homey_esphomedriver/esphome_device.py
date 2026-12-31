@@ -28,6 +28,7 @@ from homey_esphomedriver.esphome_util import (
     device_info_settings,
     error_key,
     normalize_mac,
+    should_stop_reconnect,
 )
 from homey_esphomedriver.profile import BrandProfile
 from homey_esphomedriver.settings import SettingEntitySync
@@ -61,6 +62,8 @@ class EspHomeDevice(Device[EspHomeDriver]):
     _mac: str
     _bindings: CapabilityBindings
     _setting_sync: SettingEntitySync
+    _causes: frozenset[type[Exception]] = frozenset()
+    """Connect error types already logged since the last login."""
 
     @property
     def brand_profile(self) -> BrandProfile:
@@ -425,6 +428,7 @@ class EspHomeDevice(Device[EspHomeDriver]):
 
     async def _on_connected(self, device_info: DeviceInfo) -> None:
         client = cast(EspHomeClient, self._client)
+        self._causes = frozenset()
         accepted = self.brand_profile.accepts_project(device_info.project_name)
         has_encryption = bool(str(self.get_store().get("noise_psk") or "").strip())
         settings = changed_values(
@@ -496,7 +500,16 @@ class EspHomeDevice(Device[EspHomeDriver]):
 
     async def _on_connect_error(self, error: Exception) -> None:
         """A dial that never logs in is unavailable, including deep sleep."""
-        self.error(f"ESPHome connect error: {error}")
+        # Retries go on for as long as a node is away, so each cause is logged once.
+        stops = should_stop_reconnect(error)
+        if stops or type(error) not in self._causes:
+            self._causes |= {type(error)}
+            action = (
+                "not retrying until the address changes or the device is repaired"
+                if stops
+                else "retrying"
+            )
+            self.error(f"{self.get_name()}: {type(error).__name__}: {error}; {action}")
         await self.set_unavailable(self.homey.translate(error_key(error)))
 
     def _require_client(self) -> EspHomeClient:
